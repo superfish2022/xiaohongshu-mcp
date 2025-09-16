@@ -41,6 +41,7 @@ func main() {
 		if err := saveCookies(page); err != nil {
 			logrus.Fatalf("failed to save cookies: %v", err)
 		}
+		logrus.Info("Cookie保存成功")
 	}
 
 	// 再次检查登录状态确认成功

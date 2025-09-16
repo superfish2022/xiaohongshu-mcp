@@ -32,31 +32,86 @@ func NewPublishImageAction(page *rod.Page) (*PublishAction, error) {
 
 	pp.MustNavigate(urlOfPublic)
 
+	// 检查是否重定向到登录页面
+	if isLoginPage(pp) {
+		return nil, errors.New("未登录或登录已过期，请先登录")
+	}
+
 	pp.MustElement(`div.upload-content`).MustWaitVisible()
 	slog.Info("wait for upload-content visible success")
 
-	// 等待一段时间确保页面完全加载
-	time.Sleep(1 * time.Second)
+	// 等待页面完全加载并稳定
+	time.Sleep(2 * time.Second)
 
-	createElems := pp.MustElements("div.creator-tab")
-	slog.Info("foundcreator-tab elements", "count", len(createElems))
-	for _, elem := range createElems {
-		text, err := elem.Text()
+	// 使用多种选择器查找上传图文按钮（仅关注图文相关选择器）
+	uploadSelectors := []string{
+		"div.creator-tab",
+		"button:contains('上传图文')",
+		"[role='tab']:contains('上传图文')",
+		".tab-item:contains('上传图文')",
+		"a:contains('上传图文')",
+		"div:contains('上传图文')",
+		"*[role='tab']",
+		".creator-tab-item",
+		".tab-item",
+		"div.creator-tab span.title:contains('上传图文')",
+	}
+
+	var clicked bool = false
+	for selectorIndex, selector := range uploadSelectors {
+		slog.Info("尝试使用选择器查找上传图文按钮", "selector", selector, "index", selectorIndex+1)
+
+		// 等待元素出现并可交互
+		elems, err := pp.Elements(selector)
 		if err != nil {
-			slog.Error("获取元素文本失败", "error", err)
+			slog.Debug("选择器未找到元素", "selector", selector, "error", err)
 			continue
 		}
 
-		if text == "上传图文" {
-			if err := elem.Click(proto.InputMouseButtonLeft, 1); err != nil {
-				slog.Error("点击元素失败", "error", err)
+		slog.Info("找到元素数量", "selector", selector, "count", len(elems))
+		for elemIndex, elem := range elems {
+			slog.Info("检查第几个元素", "index", elemIndex+1)
+
+			// 检查元素是否隐藏
+			if isElementHidden(elem) {
+				slog.Info("跳过隐藏元素", "selector", selector, "element", elemIndex+1)
 				continue
 			}
+
+			// 检查元素文本
+			text, _ := elem.Text()
+			slog.Info("元素文本内容", "text", text)
+
+			// 检查是否包含目标文本（仅关注图文相关文本）
+			if strings.Contains(text, "上传图文") || strings.Contains(text, "图文") ||
+				strings.Contains(text, "发布") || strings.Contains(text, "创作") {
+				// 尝试多种点击方法
+				if err := tryClickElement(elem); err == nil {
+					clicked = true
+					slog.Info("成功点击上传按钮", "selector", selector, "element", elemIndex+1, "text", text)
+					break
+				} else {
+					slog.Error("点击失败", "error", err)
+				}
+			}
+
+			if clicked {
+				break
+			}
+		}
+
+		if clicked {
 			break
 		}
 	}
 
-	time.Sleep(1 * time.Second)
+	if !clicked {
+		slog.Error("未找到或无法点击上传图文按钮")
+		return nil, errors.New("未找到或无法点击上传图文按钮")
+	}
+
+	// 等待页面响应点击操作
+	time.Sleep(2 * time.Second)
 
 	return &PublishAction{
 		page: pp,
@@ -201,4 +256,84 @@ func findTextboxParent(elem *rod.Element) *rod.Element {
 		currentElem = parent
 	}
 	return nil
+}
+
+// isElementHidden 检查元素是否隐藏（通过CSS样式判断）
+func isElementHidden(element *rod.Element) bool {
+	// 获取元素的CSS样式
+	style, err := element.Eval(`() => {
+		const styles = window.getComputedStyle(this);
+		return {
+			display: styles.display,
+			visibility: styles.visibility,
+			position: styles.position,
+			left: styles.left,
+			top: styles.top,
+			opacity: styles.opacity
+		};
+	}`)
+
+	if err != nil {
+		slog.Debug("获取元素样式失败", "error", err)
+		return false
+	}
+
+	// 检查常见的隐藏样式
+	if style.Value.Get("display").String() == "none" {
+		return true
+	}
+
+	if style.Value.Get("visibility").String() == "hidden" {
+		return true
+	}
+
+	// 检查是否通过绝对定位隐藏（如left: -9999px）
+	if style.Value.Get("position").String() == "absolute" {
+		left := style.Value.Get("left").String()
+		top := style.Value.Get("top").String()
+
+		// 检查是否在屏幕外
+		if strings.Contains(left, "-9999") || strings.Contains(top, "-9999") {
+			return true
+		}
+	}
+
+	// 检查透明度
+	if style.Value.Get("opacity").String() == "0" {
+		return true
+	}
+
+	return false
+}
+
+// tryClickElement 尝试多种方法点击元素
+func tryClickElement(elem *rod.Element) error {
+	// 方法1: 直接点击
+	if err := elem.Click(proto.InputMouseButtonLeft, 1); err == nil {
+		return nil
+	}
+
+	// 方法2: 滚动到元素后点击
+	if err := elem.ScrollIntoView(); err == nil {
+		time.Sleep(500 * time.Millisecond)
+		if err := elem.Click(proto.InputMouseButtonLeft, 1); err == nil {
+			return nil
+		}
+	}
+
+	// 方法3: 使用JavaScript点击
+	if _, err := elem.Eval("() => { this.click(); return true; }"); err == nil {
+		time.Sleep(500 * time.Millisecond)
+		return nil
+	}
+
+	// 方法4: 模拟鼠标事件
+	if err := elem.Hover(); err == nil {
+		time.Sleep(200 * time.Millisecond)
+		if err := elem.Click(proto.InputMouseButtonLeft, 1); err == nil {
+			return nil
+		}
+	}
+
+	return errors.New("所有点击方法都失败")
 }

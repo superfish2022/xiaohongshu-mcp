@@ -28,6 +28,8 @@ func NewAppServer(xiaohongshuService *XiaohongshuService) *AppServer {
 
 // Start 启动服务器
 func (s *AppServer) Start(port string) error {
+	logrus.Info("正在启动MCP服务...")
+
 	s.router = setupRoutes(s)
 
 	s.httpServer = &http.Server{
@@ -62,5 +64,22 @@ func (s *AppServer) Start(port string) error {
 	}
 
 	logrus.Infof("服务器已关闭")
+	return nil
+}
+
+// checkLoginStatus 检查登录状态
+func (s *AppServer) checkLoginStatus() error {
+	ctx := context.Background()
+	status, err := s.xiaohongshuService.CheckLoginStatus(ctx)
+	if err != nil {
+		return err
+	}
+
+	if !status.IsLoggedIn {
+		logrus.Warn("检测到未登录状态，请运行登录命令: go run cmd/login/main.go")
+	} else {
+		logrus.Infof("当前已登录用户: %s", status.Username)
+	}
+
 	return nil
 }

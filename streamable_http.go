@@ -215,6 +215,14 @@ func (s *AppServer) processToolsList(request *JSONRPCRequest) *JSONRPCResponse {
 				"required": []string{"keyword"},
 			},
 		},
+		{
+			"name":        "check_cookie_status",
+			"description": "检查小红书Cookie状态",
+			"inputSchema": map[string]interface{}{
+				"type":       "object",
+				"properties": map[string]interface{}{},
+			},
+		},
 	}
 
 	return &JSONRPCResponse{
@@ -255,6 +263,8 @@ func (s *AppServer) processToolCall(ctx context.Context, request *JSONRPCRequest
 		result = s.handleListFeeds(ctx)
 	case "search_feeds":
 		result = s.handleSearchFeeds(ctx, toolArgs)
+	case "check_cookie_status":
+		result = s.handleCheckCookieStatus(ctx)
 	default:
 		return &JSONRPCResponse{
 			JSONRPC: "2.0",

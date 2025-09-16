@@ -25,6 +25,12 @@ https://github.com/user-attachments/assets/8b05eb42-d437-41b7-9235-e2143f19e8b7
 
 https://github.com/user-attachments/assets/bd9a9a4a-58cb-4421-b8f3-015f703ce1f9
 
+**改进的登录机制：**
+- 支持Cookie持久化存储，自动加载和验证登录状态
+- 提供Cookie状态检查工具 (`check_cookie_status`)，可快速查看Cookie文件状态
+- 优化登录检测逻辑，提高检测准确性和速度
+- 改进二维码登录流程，提供更友好的用户提示
+
 </details>
 
 <details>

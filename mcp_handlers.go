@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 
 	"github.com/sirupsen/logrus"
+	"github.com/xpzouying/xiaohongshu-mcp/cookies"
 )
 
 // MCP 工具处理函数
@@ -26,6 +28,50 @@ func (s *AppServer) handleCheckLoginStatus(ctx context.Context) *MCPToolResult {
 	}
 
 	resultText := fmt.Sprintf("登录状态检查成功: %+v", status)
+	return &MCPToolResult{
+		Content: []MCPContent{{
+			Type: "text",
+			Text: resultText,
+		}},
+	}
+}
+
+// handleCheckCookieStatus 处理检查Cookie状态
+func (s *AppServer) handleCheckCookieStatus(ctx context.Context) *MCPToolResult {
+	logrus.Info("MCP: 检查Cookie状态")
+
+	// 检查cookie文件是否存在
+	cookiePath := cookies.GetCookiesFilePath()
+	logrus.Info("检查Cookie文件", "path", cookiePath)
+
+	// 检查文件是否存在
+	if _, err := os.Stat(cookiePath); os.IsNotExist(err) {
+		return &MCPToolResult{
+			Content: []MCPContent{{
+				Type: "text",
+				Text: fmt.Sprintf("Cookie文件不存在: %s", cookiePath),
+			}},
+		}
+	}
+
+	// 读取文件信息
+	fileInfo, err := os.Stat(cookiePath)
+	if err != nil {
+		return &MCPToolResult{
+			Content: []MCPContent{{
+				Type: "text",
+				Text: fmt.Sprintf("读取Cookie文件信息失败: %s, 错误: %v", cookiePath, err),
+			}},
+			IsError: true,
+		}
+	}
+
+	// 获取文件大小
+	fileSize := fileInfo.Size()
+
+	resultText := fmt.Sprintf("Cookie文件检查成功:\n路径: %s\n大小: %d 字节\n修改时间: %s",
+		cookiePath, fileSize, fileInfo.ModTime().Format("2006-01-02 15:04:05"))
+
 	return &MCPToolResult{
 		Content: []MCPContent{{
 			Type: "text",

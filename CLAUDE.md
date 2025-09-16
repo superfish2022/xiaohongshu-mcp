@@ -1,2 +1,5 @@
 - 要求每次修改完后,需要帮我格式化 Go 源码文件.
 - 测试过程中产生的脚本和build中间文件,如果没有必要,则删除.
+- 使用固定用户目录存储cookie: C:\Users\%USERNAME%\xiaohongshu-mcp\cookies.json
+- 启动时优先检查cookie有效性，再决定是否需要扫码登录
+- 登录成功后立即保存cookie并验证有效性
